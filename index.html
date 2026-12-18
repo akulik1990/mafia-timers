@@ -400,6 +400,14 @@ function flash(big, small, end=false){
   f.classList.toggle("end",end); f.classList.add("show");
   clearTimeout(flash.t); flash.t=setTimeout(()=>f.classList.remove("show"),3000);
 }
+// with Auto RNG the formal type sets the stage, so a misclick can be put right from the dropdown
+function typePhase(){
+  if(!$("autoToggle").checked || $("f3toggle").checked || !day.running) return;
+  const p=Math.max(0, PHASES.indexOf($("fType").value));
+  if(p===phase) return;
+  if(!p && day.held!=null){ day.endAt=now()+day.held; day.remain=day.held; day.held=null; }
+  phase=p; $("dayLab").textContent=PHASES[p]; tvCtl();
+}
 function endDay(why=""){ stopDay(); $("dayNum").value=(+$("dayNum").value||0)+1; updateLabel(); flash("DAY OVER", why, true); }
 const dayLeft = () => day.held ?? (paused ? day.remain : day.endAt-now());
 // in GTD / RNG they get one formal, so its vote moves on whatever the clock says
@@ -643,8 +651,13 @@ function saveSettings(){
   $("settings").classList.remove("show");
 }
 
+// a double click (or a bouncing mouse) would skip a stage, and buttons shift when the day starts,
+// so for half a second after any press every other press is dropped
+let lastPress=0;
+const tooSoon = () => { if(now()-lastPress<500) return true; lastPress=now(); return false; };
+document.addEventListener("click",e=>{ if(e.target.closest("button") && tooSoon()){ e.stopPropagation(); e.preventDefault(); } },true);
 $("dayToggle").onclick=toggleDay; $("fToggle").onclick=toggleFormal;
-$("fType").onchange=updateLabel;
+$("fType").onchange=()=>{ typePhase(); updateLabel(); };
 $("fName").oninput=updateLabel;
 $("fLen").onchange=()=>{ cfg.formal=$("fLen").value; saveCfg(); if(formal.running) formal.total=parseDur(cfg.formal); updateLabel(); };
 $("dayNum").oninput=updateLabel;
@@ -658,6 +671,7 @@ $("f3toggle").onchange=()=>{
 [$("fType"),$("fLen")].forEach(el=>{
   el.addEventListener("mousedown",e=>{
     e.preventDefault();
+    if(tooSoon()) return;
     el.selectedIndex=(el.selectedIndex+1)%el.options.length;
     el.dispatchEvent(new Event("change"));
   });
